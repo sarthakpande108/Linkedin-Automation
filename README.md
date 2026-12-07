@@ -88,7 +88,7 @@ python server.py
 
 The default approval URL points to `127.0.0.1`; it is suitable only when the reviewer can reach that machine. Configure `APPROVAL_BASE_URL` if you expose the service through a trusted, secured endpoint. Do not expose the development Flask server directly to the public internet.
 
-The approval page currently records an approval attempt but returns HTTP 501 because LinkedIn publishing is not implemented. It never claims that a post was published.
+The approval POST returns HTTP 501 because LinkedIn publishing is not implemented. It never claims that a post was published.
 
 ## LangSmith trace example
 
