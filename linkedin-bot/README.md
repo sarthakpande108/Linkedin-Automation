@@ -40,7 +40,9 @@ If you want to enable LangSmith tracing, add your LangSmith API key to the `.env
 
 ```text
 # .env
-LANGSMITH_API_KEY=lsv2...
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=lsv2...
+LANGCHAIN_PROJECT=linkedin-content-agent
 ```
 
 3. Start the LangGraph Server.
