@@ -1,51 +1,58 @@
+import html
+import os
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-import urllib.parse
-import os
+from urllib.parse import urlencode
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
-def send_linkedin_post_email(post_content: str):
-    sender_email = "er.sarthakpande@gmail.com"
-    receiver_email = "sarthakpande1008@gmail.com"
+
+def send_linkedin_post_email(post_content: str) -> None:
+    """Email a generated draft to a reviewer for manual approval."""
+    sender_email = os.getenv("EMAIL_SENDER")
+    receiver_email = os.getenv("EMAIL_RECIPIENT")
     app_password = os.getenv("EMAIL_APP_PASSWORD")
+    approval_base_url = os.getenv(
+        "APPROVAL_BASE_URL", "http://127.0.0.1:5001/approve"
+    )
 
-    # Create clickable approval link
-    encoded_content = urllib.parse.quote_plus(post_content)
-    approval_url = f"http://localhost:5001/approve?content={encoded_content}"  # Change with ngrok later
+    missing = [
+        name
+        for name, value in (
+            ("EMAIL_SENDER", sender_email),
+            ("EMAIL_RECIPIENT", receiver_email),
+            ("EMAIL_APP_PASSWORD", app_password),
+        )
+        if not value
+    ]
+    if missing:
+        raise ValueError(
+            "Missing required email configuration: " + ", ".join(missing)
+        )
 
-    html = f"""
-    <html>
-        <body>
-            <p>Here's your AI-generated LinkedIn post:</p>
-            <blockquote>{post_content}</blockquote>
-            <p>
-                <a href="{approval_url}" style="
-                    background-color:#0073b1;
-                    color:white;
-                    padding:10px 20px;
-                    text-decoration:none;
-                    font-weight:bold;
-                    border-radius:5px;">
-                    ✅ Approve & Post on LinkedIn
-                </a>
-            </p>
-        </body>
+    approval_url = f"{approval_base_url}?{urlencode({'content': post_content})}"
+    safe_content = html.escape(post_content)
+    safe_url = html.escape(approval_url, quote=True)
+
+    message_html = f"""    <html>
+      <body>
+        <p>Review the generated LinkedIn draft:</p>
+        <blockquote>{safe_content}</blockquote>
+        <p><a href="{safe_url}">Review draft</a></p>
+      </body>
     </html>
     """
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = "Your AI LinkedIn Post - Approve to Publish"
-    msg["From"] = sender_email
-    msg["To"] = receiver_email
-
-    msg.attach(MIMEText(html, "html"))
+    message = MIMEMultipart("alternative")
+    message["Subject"] = "LinkedIn draft — review required"
+    message["From"] = sender_email
+    message["To"] = receiver_email
+    message.attach(MIMEText(message_html, "html"))
 
     with smtplib.SMTP("smtp.gmail.com", 587) as server:
         server.starttls()
         server.login(sender_email, app_password)
-        server.send_message(msg)
-
-    print("📧 Approval email sent with button!")
+        server.send_message(message)
