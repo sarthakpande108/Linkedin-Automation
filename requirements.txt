@@ -2,3 +2,4 @@ langgraph
 tavily-python
 google-generativeai
 python-dotenv
+Flask>=3.0

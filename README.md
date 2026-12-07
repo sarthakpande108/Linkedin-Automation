@@ -1,127 +1,131 @@
-# 🚀 AI-Powered LinkedIn Automation System
+# LinkedIn Content Research Agent
 
-This project automates professional LinkedIn posting using **GenAI**, news intelligence, and smart workflows. It enables continuous LinkedIn engagement without manual effort.
+A Python workflow that researches Indian market news, drafts a LinkedIn post with Gemini, and emails the draft for human review.
 
----
+This repository contains several prototypes. The maintained root workflow is described below; the nested `linkedin-bot/` directory is a separate LangGraph starter scaffold.
 
-## 🧠 What This Project Does
+## Architecture
 
-The system:
+```text
+Tavily Search
+    |
+    v
+LangGraph: search_news
+    |
+    v
+Gemini: summarize_topic
+    |
+    v
+Gemini: linkedin_post
+    |
+    v
+Email draft to reviewer
+    |
+    v
+Flask approval page (local preview)
+    |
+    v
+Publishing adapter (not implemented)
+```
 
-1️⃣ Fetches fresh, niche-related news using the **Tribo API**
-2️⃣ Ranks news on importance + predefined context relevance (**LangGraph workflow**)
-3️⃣ Converts the top news into a high-quality LinkedIn post using **Google Gemini**
-4️⃣ Emails the post to the user for approval
-5️⃣ After a simple reply "Approve", automatically publishes the post using **LinkedIn API**
-6️⃣ Logs the published post for analytics
+The current publishing adapter intentionally raises `NotImplementedError`. The approval endpoint does not publish to LinkedIn. A real publishing integration requires an authorised LinkedIn application, appropriate permissions, and a tested API implementation.
 
-This creates a **hands-free LinkedIn growth engine** for busy professionals and founders.
+## Requirements
 
----
+- Python 3.10+
+- Tavily API key
+- Google AI Studio API key
+- Gmail app password if you want to send the review email
 
-## ✨ Key Features
-
-| Feature                  | Description                               |
-| ------------------------ | ----------------------------------------- |
-| Autonomous post creation | News → AI → LinkedIn                      |
-| Context-aware relevance  | Ensures only niche-specific topics        |
-| Smart approval loop      | Publish only when user approves           |
-| AI-generated content     | Polished headlines, body text & CTA       |
-| End-to-End flow          | From news fetch to published post         |
-| Expandable               | Can integrate dashboards, analytics, etc. |
-
----
-
-## 🔁 System Architecture
-
-Below is the visual flowchart for the automation workflow 👇
-
-![AI LinkedIn Automation Flowchart](assets/flowchart.png)
-
----
-
-## 🧩 Tech Stack
-
-| Area                   | Tech                     |
-| ---------------------- | ------------------------ |
-| AI Model               | Google Gemini            |
-| Workflow Orchestration | LangGraph                |
-| Search & Relevance     | Tavily API               |
-| News Source            | Tribo API                |
-| Environment Config     | python-dotenv            |
-| Backend                | Python (Flask / FastAPI) |
-| Email                  | Gmail SMTP / API         |
-| Automation             | LinkedIn API             |
-
----
-
-## 📦 Installation
-
-Clone the repo:
+## Setup
 
 ```bash
-git clone https://github.com/<your-username>/<repo-name>.git
-cd <repo-name>
+git clone https://github.com/sarthakpande108/Linkedin-Automation.git
+cd Linkedin-Automation
+python -m venv .venv
 ```
 
-Install dependencies:
+Activate the virtual environment, then install dependencies:
 
 ```bash
-pip install -r requirements.txt
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+
+python -m pip install -r requirements.txt
+cp .env.example .env
 ```
 
----
+Set real credentials only in your local `.env` file. Never commit that file.
 
-## 🔐 Environment Setup
+| Variable | Purpose |
+|---|---|
+| `TAVILY_API_KEY` | Search provider |
+| `GOOGLE_API_KEY` | Gemini generation |
+| `EMAIL_APP_PASSWORD` | Gmail SMTP app password |
+| `EMAIL_SENDER` | Sender mailbox |
+| `EMAIL_RECIPIENT` | Draft recipient |
+| `APPROVAL_BASE_URL` | Approval-page URL; defaults to localhost |
+| `LANGCHAIN_TRACING_V2` | Set to `true` to enable LangSmith tracing |
+| `LANGCHAIN_API_KEY` | LangSmith API key |
+| `LANGCHAIN_PROJECT` | Trace project name |
 
-Create a `.env` file and add your credentials:
+## Run
 
-```env
-GEMINI_API_KEY=
-TAVILY_API_KEY=
-TRIBO_API_KEY=
-LINKEDIN_CLIENT_ID=
-LINKEDIN_CLIENT_SECRET=
-EMAIL_USER=
-EMAIL_PASSWORD=
-```
-
----
-
-## ▶️ Running the Application
-
-Start your server:
+Generate a draft and send it for review:
 
 ```bash
-python app.py
+python linkedin_post.py
 ```
 
-Automation will auto-publish to LinkedIn once user approves via email 🎯
+In a second terminal, start the local approval preview:
 
----
+```bash
+python server.py
+```
 
-## 🚀 Future Enhancements
+The default approval URL points to `127.0.0.1`; it is suitable only when the reviewer can reach that machine. Configure `APPROVAL_BASE_URL` if you expose the service through a trusted, secured endpoint. Do not expose the development Flask server directly to the public internet.
 
-* Multi-user system with login
-* Dashboard & analytics (CTR, Impressions, Engagement patterns)
-* Auto-content revision if user rejects
-* Scheduling (Daily/Weekly posting)
-* Personalization based on audience interaction
+The approval POST returns HTTP 501 because LinkedIn publishing is not implemented. It never claims that a post was published.
 
----
+## LangSmith trace example
 
-## 🤝 Contributing
+With tracing enabled, a run is expected to show the following graph execution:
 
-Pull requests are welcome! For major changes, open an issue first to discuss.
+```text
+linkedin-content-agent
+└── LangGraph
+    ├── search_news       (Tavily request)
+    ├── summarize_topic   (Gemini generation)
+    └── linkedin_post     (Gemini generation)
+```
 
----
+This is the expected trace structure, not a captured production trace. Inspect actual inputs, outputs, token usage, and latency in your LangSmith project. Avoid sending credentials or sensitive personal data in trace metadata.
 
-## 📧 Contact
+## Tests
 
-**Author:** Sarthak Pande
-**Email:** *sarthakpande1008@gmail.com*
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
+The tests cover the approval flow and verify that the application does not falsely report a LinkedIn publication.
 
----
+## Repository layout
 
-⭐ If this project helped or inspired you, please give it a Star!
+- `linkedin_post.py`: market-news research and post-generation graph
+- `send_email.py`: email delivery for human review
+- `server.py`: local approval preview endpoint
+- `linkedin_post_utils.py`: explicit publishing-adapter boundary
+- `main.py`: separate command-line research/Q&A prototype
+- `linkedin-bot/`: separate LangGraph starter scaffold
+
+## Security
+
+- Keep API keys in environment variables; `.env` is ignored by Git.
+- Rotate any credential that has ever been committed.
+- Use HTTPS and authentication before exposing an approval endpoint.
+- Do not collect LinkedIn passwords, session cookies, or user access tokens outside an authorised OAuth flow.
+- The project does not currently publish posts to LinkedIn.
